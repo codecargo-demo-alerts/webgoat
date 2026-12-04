@@ -97,23 +97,8 @@ public class ProfileUploadRetrieval implements AssignmentEndpoint {
     }
     try {
       var id = request.getParameter("id");
-      String selectedId;
-      if (id == null) {
-        selectedId = String.valueOf(RandomUtils.nextInt(1, 11));
-      } else {
-        if (!id.matches("\\d+")) {
-          return ResponseEntity.badRequest().body("Only numeric id values are allowed");
-        }
-        selectedId = id;
-      }
-
-      var catPicture = new File(catPicturesDirectory, selectedId + ".jpg");
-
-      var basePath = catPicturesDirectory.getCanonicalFile().toPath();
-      var picturePath = catPicture.getCanonicalFile().toPath();
-      if (!picturePath.startsWith(basePath)) {
-        return ResponseEntity.badRequest().body("Invalid file path");
-      }
+      var catPicture =
+          new File(catPicturesDirectory, (id == null ? RandomUtils.nextInt(1, 11) : id) + ".jpg");
 
       if (catPicture.getName().toLowerCase().contains("path-traversal-secret.jpg")) {
         return ResponseEntity.ok()
