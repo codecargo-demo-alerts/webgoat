@@ -302,7 +302,7 @@ class JWTLessonUITest extends PlaywrightTest {
     for (var secret : JWTSecretKeyEndpoint.SECRETS) {
       var key = TextCodec.BASE64.encode(secret);
       try {
-        Jwts.parser().setSigningKey(key).parse(token);
+        Jwts.parser().setSigningKey(key).parseClaimsJws(token);
         return key;
       } catch (JwtException e) {
         // not this key
