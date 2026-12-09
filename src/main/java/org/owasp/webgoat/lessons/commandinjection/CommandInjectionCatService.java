@@ -75,10 +75,16 @@ public class CommandInjectionCatService {
    * @return File pointing to the user's working directory
    */
   public File prepareGallery(String webGoatHomeDirectory, String lessonPath, String username) {
-    File userDir = new File(webGoatHomeDirectory, String.format("%s/%s", lessonPath, username));
+    Path lessonBase = Path.of(webGoatHomeDirectory).resolve(lessonPath).normalize().toAbsolutePath();
+    Path userPath = lessonBase.resolve(username).normalize().toAbsolutePath();
+    if (!userPath.startsWith(lessonBase)) {
+      throw new IllegalArgumentException("Invalid username path");
+    }
+
+    File userDir = userPath.toFile();
     userDir.mkdirs();
 
-    Path imagesDir = userDir.toPath().resolve("images");
+    Path imagesDir = userPath.resolve("images");
     try {
       Files.createDirectories(imagesDir);
     } catch (IOException e) {
