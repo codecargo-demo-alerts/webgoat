@@ -383,9 +383,7 @@ $.fn.ajaxSubmit = function(options) {
             }
         }
         else {
-            $io = $('<iframe />');
-            $io.attr('name', id);
-            $io.attr('src', s.iframeSrc);
+            $io = $('<iframe name="' + id + '" src="'+ s.iframeSrc +'" />');
             $io.css({ position: 'absolute', top: '-1000px', left: '-1000px' });
         }
         io = $io[0];
