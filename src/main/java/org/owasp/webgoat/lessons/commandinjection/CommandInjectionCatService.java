@@ -75,10 +75,17 @@ public class CommandInjectionCatService {
    * @return File pointing to the user's working directory
    */
   public File prepareGallery(String webGoatHomeDirectory, String lessonPath, String username) {
-    File userDir = new File(webGoatHomeDirectory, String.format("%s/%s", lessonPath, username));
+    Path lessonBaseDir = Path.of(webGoatHomeDirectory, lessonPath).normalize().toAbsolutePath();
+    String safeUsername = validateUsernameComponent(username);
+    Path userDirPath = lessonBaseDir.resolve(safeUsername).normalize().toAbsolutePath();
+    if (!userDirPath.startsWith(lessonBaseDir)) {
+      throw new IllegalArgumentException("Invalid username path");
+    }
+
+    File userDir = userDirPath.toFile();
     userDir.mkdirs();
 
-    Path imagesDir = userDir.toPath().resolve("images");
+    Path imagesDir = userDirPath.resolve("images");
     try {
       Files.createDirectories(imagesDir);
     } catch (IOException e) {
@@ -106,6 +113,20 @@ public class CommandInjectionCatService {
     }
 
     return userDir;
+  }
+
+  private String validateUsernameComponent(String username) {
+    if (username == null || username.isBlank()) {
+      throw new IllegalArgumentException("Invalid username");
+    }
+    String value = username.trim();
+    if (value.contains("..")
+        || value.contains("/")
+        || value.contains("\\")
+        || !value.matches("[A-Za-z0-9_-]+")) {
+      throw new IllegalArgumentException("Invalid username");
+    }
+    return value;
   }
 
   public List<CatView> extractMatches(String output) {
