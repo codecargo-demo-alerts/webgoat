@@ -9464,8 +9464,8 @@ function Folding() {
         var iterator = new TokenIterator(this, row, column);
         var token = iterator.getCurrentToken();
         var type = token.type;
-        if (token && /^(comment|string)/.test(type)) {
-            type = type.match(/^(comment|string)/)[0];
+        if (token && /^comment|string/.test(type)) {
+            type = type.match(/comment|string/)[0];
             if (type == "comment")
                 type += "|doc-start";
             var re = new RegExp(type);
