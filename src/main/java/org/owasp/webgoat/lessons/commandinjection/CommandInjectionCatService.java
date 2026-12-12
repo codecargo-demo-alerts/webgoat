@@ -33,6 +33,7 @@ public class CommandInjectionCatService {
 
   private static final Pattern GREP_RESULT_PATTERN =
       Pattern.compile("images[/\\\\]([a-z0-9_-]+)\\.txt:.*", Pattern.CASE_INSENSITIVE);
+  private static final Pattern SAFE_PATH_COMPONENT_PATTERN = Pattern.compile("[a-zA-Z0-9._-]+");
 
   private static final List<CatDefinition> CAT_LIBRARY =
       List.of(
@@ -75,7 +76,8 @@ public class CommandInjectionCatService {
    * @return File pointing to the user's working directory
    */
   public File prepareGallery(String webGoatHomeDirectory, String lessonPath, String username) {
-    File userDir = new File(webGoatHomeDirectory, String.format("%s/%s", lessonPath, username));
+    String safeUsername = sanitizePathComponent(username, "username");
+    File userDir = new File(webGoatHomeDirectory, String.format("%s/%s", lessonPath, safeUsername));
     userDir.mkdirs();
 
     Path imagesDir = userDir.toPath().resolve("images");
@@ -106,6 +108,19 @@ public class CommandInjectionCatService {
     }
 
     return userDir;
+  }
+
+  private String sanitizePathComponent(String value, String fieldName) {
+    if (value == null || value.isBlank()) {
+      throw new IllegalArgumentException("Invalid " + fieldName);
+    }
+    if (value.contains("/") || value.contains("\\") || value.contains("..")) {
+      throw new IllegalArgumentException("Invalid " + fieldName);
+    }
+    if (!SAFE_PATH_COMPONENT_PATTERN.matcher(value).matches()) {
+      throw new IllegalArgumentException("Invalid " + fieldName);
+    }
+    return value;
   }
 
   public List<CatView> extractMatches(String output) {
