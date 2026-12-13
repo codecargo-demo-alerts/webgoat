@@ -64,9 +64,10 @@ public class ProfileZipSlip extends ProfileUploadBase {
 
   @SneakyThrows
   private AttackResult processZipUpload(MultipartFile file, String username) {
-    var tmpZipDirectory = Files.createTempDirectory(username);
-    cleanupAndCreateDirectoryForUser(username);
-    var currentImage = getProfilePictureAsBase64(username);
+    var safeUsername = safePathComponent(username, "username");
+    var tmpZipDirectory = Files.createTempDirectory(safeUsername);
+    cleanupAndCreateDirectoryForUser(safeUsername);
+    var currentImage = getProfilePictureAsBase64(safeUsername);
 
     try {
       var uploadedZipFile = tmpZipDirectory.resolve(file.getOriginalFilename());
@@ -81,7 +82,7 @@ public class ProfileZipSlip extends ProfileUploadBase {
         Files.copy(is, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }
 
-      return isSolved(currentImage, getProfilePictureAsBase64(username));
+      return isSolved(currentImage, getProfilePictureAsBase64(safeUsername));
     } catch (IOException e) {
       return failed(this).output(e.getMessage()).build();
     }
