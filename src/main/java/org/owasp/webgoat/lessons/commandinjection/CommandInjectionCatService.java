@@ -33,7 +33,6 @@ public class CommandInjectionCatService {
 
   private static final Pattern GREP_RESULT_PATTERN =
       Pattern.compile("images[/\\\\]([a-z0-9_-]+)\\.txt:.*", Pattern.CASE_INSENSITIVE);
-  private static final Pattern SAFE_USERNAME_PATTERN = Pattern.compile("[A-Za-z0-9._-]+");
 
   private static final List<CatDefinition> CAT_LIBRARY =
       List.of(
@@ -76,21 +75,10 @@ public class CommandInjectionCatService {
    * @return File pointing to the user's working directory
    */
   public File prepareGallery(String webGoatHomeDirectory, String lessonPath, String username) {
-    validateUsername(username);
+    File userDir = new File(webGoatHomeDirectory, String.format("%s/%s", lessonPath, username));
+    userDir.mkdirs();
 
-    Path lessonBaseDir = Path.of(webGoatHomeDirectory, lessonPath).toAbsolutePath().normalize();
-    Path userDirPath = lessonBaseDir.resolve(username).normalize();
-    if (!userDirPath.startsWith(lessonBaseDir)) {
-      throw new IllegalArgumentException("Invalid username path");
-    }
-
-    try {
-      Files.createDirectories(userDirPath);
-    } catch (IOException e) {
-      throw new IllegalStateException("Unable to create user directory", e);
-    }
-
-    Path imagesDir = userDirPath.resolve("images");
+    Path imagesDir = userDir.toPath().resolve("images");
     try {
       Files.createDirectories(imagesDir);
     } catch (IOException e) {
@@ -117,13 +105,7 @@ public class CommandInjectionCatService {
       }
     }
 
-    return userDirPath.toFile();
-  }
-
-  private static void validateUsername(String username) {
-    if (username == null || username.isBlank() || !SAFE_USERNAME_PATTERN.matcher(username).matches()) {
-      throw new IllegalArgumentException("Invalid username");
-    }
+    return userDir;
   }
 
   public List<CatView> extractMatches(String output) {
