@@ -45,18 +45,12 @@ public class Servers {
   public List<Server> sort(@RequestParam String column) throws Exception {
     List<Server> servers = new ArrayList<>();
 
-    String orderByColumn =
-        switch (column) {
-          case "id", "hostname", "ip", "mac", "status", "description" -> column;
-          default -> "id";
-        };
-
     try (var connection = dataSource.getConnection()) {
       try (var statement =
           connection.prepareStatement(
               "select id, hostname, ip, mac, status, description from SERVERS where status <> 'out"
                   + " of order' order by "
-                  + orderByColumn)) {
+                  + column)) {
         try (var rs = statement.executeQuery()) {
           while (rs.next()) {
             Server server =
