@@ -13,6 +13,7 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.succes
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwt;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.impl.TextCodec;
@@ -137,8 +138,8 @@ public class JWTVotesEndpoint implements AssignmentEndpoint {
       serializationView = Views.GuestView.class;
     } else {
       try {
-        Claims claims =
-            Jwts.parser().setSigningKey(JWT_PASSWORD).parseClaimsJws(accessToken).getBody();
+        Jwt jwt = Jwts.parser().setSigningKey(JWT_PASSWORD).parse(accessToken);
+        Claims claims = (Claims) jwt.getBody();
         String user = (String) claims.get("user");
         if ("Guest".equals(user) || !validUsers.contains(user)) {
           serializationView = Views.GuestView.class;
