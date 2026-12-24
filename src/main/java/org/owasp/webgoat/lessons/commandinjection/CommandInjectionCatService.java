@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -75,10 +76,29 @@ public class CommandInjectionCatService {
    * @return File pointing to the user's working directory
    */
   public File prepareGallery(String webGoatHomeDirectory, String lessonPath, String username) {
-    File userDir = new File(webGoatHomeDirectory, String.format("%s/%s", lessonPath, username));
-    userDir.mkdirs();
+    if (username == null
+        || username.isBlank()
+        || username.contains("..")
+        || username.contains("/")
+        || username.contains("\\")) {
+      throw new IllegalArgumentException("Invalid username");
+    }
 
-    Path imagesDir = userDir.toPath().resolve("images");
+    Path baseDir =
+        Paths.get(webGoatHomeDirectory).resolve(lessonPath).normalize().toAbsolutePath();
+    Path userDirPath = baseDir.resolve(username).normalize().toAbsolutePath();
+
+    if (!userDirPath.startsWith(baseDir)) {
+      throw new IllegalArgumentException("Invalid username");
+    }
+
+    try {
+      Files.createDirectories(userDirPath);
+    } catch (IOException e) {
+      throw new IllegalStateException("Unable to create user directory", e);
+    }
+
+    Path imagesDir = userDirPath.resolve("images");
     try {
       Files.createDirectories(imagesDir);
     } catch (IOException e) {
@@ -105,7 +125,7 @@ public class CommandInjectionCatService {
       }
     }
 
-    return userDir;
+    return userDirPath.toFile();
   }
 
   public List<CatView> extractMatches(String output) {
