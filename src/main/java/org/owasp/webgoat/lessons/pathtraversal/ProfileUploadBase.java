@@ -60,28 +60,14 @@ public class ProfileUploadBase implements AssignmentEndpoint {
           .feedbackArgs(uploadedFile.getAbsoluteFile())
           .build();
 
-    } catch (IOException | IllegalArgumentException e) {
+    } catch (IOException e) {
       return failed(this).output(e.getMessage()).build();
     }
   }
 
-  private String sanitizeUsernameForPath(String username) {
-    if (StringUtils.isEmpty(username)) {
-      throw new IllegalArgumentException("Invalid username");
-    }
-    if (username.contains("..") || username.contains("/") || username.contains("\\")) {
-      throw new IllegalArgumentException("Invalid username");
-    }
-    if (!username.matches("^[a-zA-Z0-9._-]+$")) {
-      throw new IllegalArgumentException("Invalid username");
-    }
-    return username;
-  }
-
   @SneakyThrows
   protected File cleanupAndCreateDirectoryForUser(String username) {
-    var safeUsername = sanitizeUsernameForPath(username);
-    var uploadDirectory = new File(this.webGoatHomeDirectory, "/PathTraversal/" + safeUsername);
+    var uploadDirectory = new File(this.webGoatHomeDirectory, "/PathTraversal/" + username);
     if (uploadDirectory.exists()) {
       FileSystemUtils.deleteRecursively(uploadDirectory);
     }
@@ -114,8 +100,7 @@ public class ProfileUploadBase implements AssignmentEndpoint {
   }
 
   protected byte[] getProfilePictureAsBase64(String username) {
-    var safeUsername = sanitizeUsernameForPath(username);
-    var profilePictureDirectory = new File(this.webGoatHomeDirectory, "/PathTraversal/" + safeUsername);
+    var profilePictureDirectory = new File(this.webGoatHomeDirectory, "/PathTraversal/" + username);
     var profileDirectoryFiles = profilePictureDirectory.listFiles();
 
     if (profileDirectoryFiles != null && profileDirectoryFiles.length > 0) {
