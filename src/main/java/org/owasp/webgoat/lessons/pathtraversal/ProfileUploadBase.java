@@ -12,6 +12,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -44,11 +45,20 @@ public class ProfileUploadBase implements AssignmentEndpoint {
     if (StringUtils.isEmpty(fullName)) {
       return failed(this).feedback("path-traversal-profile-empty-name").build();
     }
+    if (!isSafeFileName(fullName)) {
+      return failed(this).feedback("path-traversal-profile-attempt").build();
+    }
 
     File uploadDirectory = cleanupAndCreateDirectoryForUser(username);
 
     try {
-      var uploadedFile = new File(uploadDirectory, fullName);
+      Path basePath = uploadDirectory.toPath().toAbsolutePath().normalize();
+      Path targetPath = basePath.resolve(fullName).normalize();
+      if (!targetPath.startsWith(basePath)) {
+        return failed(this).feedback("path-traversal-profile-attempt").build();
+      }
+
+      var uploadedFile = targetPath.toFile();
       uploadedFile.createNewFile();
       FileCopyUtils.copy(file.getBytes(), uploadedFile);
 
@@ -67,7 +77,8 @@ public class ProfileUploadBase implements AssignmentEndpoint {
 
   @SneakyThrows
   protected File cleanupAndCreateDirectoryForUser(String username) {
-    var uploadDirectory = new File(this.webGoatHomeDirectory, "/PathTraversal/" + username);
+    var safeUsername = sanitizeUsername(username);
+    var uploadDirectory = new File(this.webGoatHomeDirectory, "PathTraversal/" + safeUsername);
     if (uploadDirectory.exists()) {
       FileSystemUtils.deleteRecursively(uploadDirectory);
     }
@@ -100,7 +111,8 @@ public class ProfileUploadBase implements AssignmentEndpoint {
   }
 
   protected byte[] getProfilePictureAsBase64(String username) {
-    var profilePictureDirectory = new File(this.webGoatHomeDirectory, "/PathTraversal/" + username);
+    var safeUsername = sanitizeUsername(username);
+    var profilePictureDirectory = new File(this.webGoatHomeDirectory, "PathTraversal/" + safeUsername);
     var profileDirectoryFiles = profilePictureDirectory.listFiles();
 
     if (profileDirectoryFiles != null && profileDirectoryFiles.length > 0) {
@@ -119,6 +131,22 @@ public class ProfileUploadBase implements AssignmentEndpoint {
     } else {
       return defaultImage();
     }
+  }
+
+  private boolean isSafeFileName(String fileName) {
+    if (StringUtils.isEmpty(fileName)) {
+      return false;
+    }
+    return !fileName.contains("..")
+        && !fileName.contains("/")
+        && !fileName.contains("\\");
+  }
+
+  private String sanitizeUsername(String username) {
+    if (StringUtils.isEmpty(username)) {
+      return "anonymous";
+    }
+    return username.replaceAll("[^a-zA-Z0-9._-]", "_");
   }
 
   @SneakyThrows
