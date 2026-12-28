@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -75,10 +76,20 @@ public class CommandInjectionCatService {
    * @return File pointing to the user's working directory
    */
   public File prepareGallery(String webGoatHomeDirectory, String lessonPath, String username) {
-    File userDir = new File(webGoatHomeDirectory, String.format("%s/%s", lessonPath, username));
+    if (username == null || username.isBlank()) {
+      throw new IllegalArgumentException("Invalid username");
+    }
+
+    Path lessonBaseDir = Paths.get(webGoatHomeDirectory).resolve(lessonPath).normalize();
+    Path userDirPath = lessonBaseDir.resolve(username).normalize();
+    if (!userDirPath.startsWith(lessonBaseDir)) {
+      throw new IllegalArgumentException("Invalid username");
+    }
+
+    File userDir = userDirPath.toFile();
     userDir.mkdirs();
 
-    Path imagesDir = userDir.toPath().resolve("images");
+    Path imagesDir = userDirPath.resolve("images");
     try {
       Files.createDirectories(imagesDir);
     } catch (IOException e) {
