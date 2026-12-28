@@ -21,6 +21,9 @@ public class CommandExecutionService {
   private static final int MAX_OUTPUT_BYTES = 64 * 1024;
   private static final long PROCESS_TIMEOUT_SECONDS = 5;
   private static final long OUTPUT_DRAIN_TIMEOUT_SECONDS = 1;
+  private static final String[] DISALLOWED_SHELL_TOKENS = {
+    ";", "&&", "||", "|", "`", "$(", "${", "<", ">", "\n", "\r"
+  };
 
   public CommandExecutionResult execute(File workingDirectory, String command) {
     return execute(workingDirectory, command, Map.of());
@@ -28,10 +31,50 @@ public class CommandExecutionService {
 
   public CommandExecutionResult execute(
       File workingDirectory, String command, Map<String, String> environment) {
+    String normalizedCommand = command == null ? "" : command.trim();
+    if (!isSafeShellCommand(normalizedCommand)) {
+      return new CommandExecutionResult(
+          normalizedCommand,
+          "",
+          false,
+          "Rejected unsafe command input",
+          null,
+          false);
+    }
     String shell = isWindows() ? "cmd.exe" : "/bin/sh";
     String switchArg = isWindows() ? "/c" : "-c";
     return execute(
-        workingDirectory, command, new ProcessBuilder(shell, switchArg, command), environment);
+        workingDirectory,
+        normalizedCommand,
+        new ProcessBuilder(shell, switchArg, normalizedCommand),
+        environment);
+  }
+
+  private static boolean isSafeShellCommand(String command) {
+    if (command.isBlank()) {
+      return false;
+    }
+    for (String token : DISALLOWED_SHELL_TOKENS) {
+      if (command.contains(token)) {
+        return false;
+      }
+    }
+    for (int i = 0; i < command.length(); i++) {
+      char c = command.charAt(i);
+      if (!(Character.isLetterOrDigit(c)
+          || Character.isWhitespace(c)
+          || c == '.'
+          || c == '_'
+          || c == '-'
+          || c == '/'
+          || c == '\\'
+          || c == ':'
+          || c == '='
+          || c == ',')) {
+        return false;
+      }
+    }
+    return true;
   }
 
   public CommandExecutionResult executeDirect(
