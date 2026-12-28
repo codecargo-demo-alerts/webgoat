@@ -45,9 +45,8 @@ public class ProfileUploadBase implements AssignmentEndpoint {
       return failed(this).feedback("path-traversal-profile-empty-name").build();
     }
 
-    File uploadDirectory = cleanupAndCreateDirectoryForUser(username);
-
     try {
+      File uploadDirectory = cleanupAndCreateDirectoryForUser(username);
       var uploadedFile = new File(uploadDirectory, fullName);
       uploadedFile.createNewFile();
       FileCopyUtils.copy(file.getBytes(), uploadedFile);
@@ -60,14 +59,15 @@ public class ProfileUploadBase implements AssignmentEndpoint {
           .feedbackArgs(uploadedFile.getAbsoluteFile())
           .build();
 
-    } catch (IOException e) {
+    } catch (IOException | IllegalArgumentException e) {
       return failed(this).output(e.getMessage()).build();
     }
   }
 
   @SneakyThrows
   protected File cleanupAndCreateDirectoryForUser(String username) {
-    var uploadDirectory = new File(this.webGoatHomeDirectory, "/PathTraversal/" + username);
+    var safeUsername = safePathComponent(username, "username");
+    var uploadDirectory = new File(this.webGoatHomeDirectory, "/PathTraversal/" + safeUsername);
     if (uploadDirectory.exists()) {
       FileSystemUtils.deleteRecursively(uploadDirectory);
     }
@@ -100,7 +100,9 @@ public class ProfileUploadBase implements AssignmentEndpoint {
   }
 
   protected byte[] getProfilePictureAsBase64(String username) {
-    var profilePictureDirectory = new File(this.webGoatHomeDirectory, "/PathTraversal/" + username);
+    var safeUsername = safePathComponent(username, "username");
+    var profilePictureDirectory =
+        new File(this.webGoatHomeDirectory, "/PathTraversal/" + safeUsername);
     var profileDirectoryFiles = profilePictureDirectory.listFiles();
 
     if (profileDirectoryFiles != null && profileDirectoryFiles.length > 0) {
@@ -119,6 +121,19 @@ public class ProfileUploadBase implements AssignmentEndpoint {
     } else {
       return defaultImage();
     }
+  }
+
+  protected String safePathComponent(String value, String fieldName) {
+    if (!StringUtils.hasText(value)) {
+      throw new IllegalArgumentException("Invalid " + fieldName);
+    }
+    if (value.contains("..") || value.contains("/") || value.contains("\\")) {
+      throw new IllegalArgumentException("Invalid " + fieldName);
+    }
+    if (!value.matches("[A-Za-z0-9._-]+")) {
+      throw new IllegalArgumentException("Invalid " + fieldName);
+    }
+    return value;
   }
 
   @SneakyThrows
