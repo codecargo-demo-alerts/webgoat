@@ -12,6 +12,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -74,10 +75,21 @@ public class FileServer {
       @RequestParam("file") MultipartFile multipartFile, Authentication authentication)
       throws IOException {
     var username = authentication.getName();
-    if (multipartFile == null
-        || multipartFile.isEmpty()
-        || !StringUtils.hasText(multipartFile.getOriginalFilename())) {
+    var originalFilename = multipartFile != null ? multipartFile.getOriginalFilename() : null;
+    if (multipartFile == null || multipartFile.isEmpty() || !StringUtils.hasText(originalFilename)) {
       log.debug("No file selected for upload by {}", username);
+      return new ModelAndView(
+          new RedirectView("files", true),
+          new ModelMap().addAttribute("uploadSuccess", NOTHING_TO_UPLOAD));
+    }
+
+    var sanitizedFilename = Path.of(originalFilename).getFileName().toString();
+    if (!StringUtils.hasText(sanitizedFilename)
+        || !sanitizedFilename.equals(originalFilename)
+        || sanitizedFilename.contains("..")
+        || sanitizedFilename.contains("/")
+        || sanitizedFilename.contains("\\")) {
+      log.debug("Invalid filename provided for upload by {}", username);
       return new ModelAndView(
           new RedirectView("files", true),
           new ModelMap().addAttribute("uploadSuccess", NOTHING_TO_UPLOAD));
@@ -85,14 +97,21 @@ public class FileServer {
 
     var destinationDir = new File(fileLocation, username);
     destinationDir.mkdirs();
+    Path destinationDirPath = destinationDir.toPath().toAbsolutePath().normalize();
+    Path destinationFile = destinationDirPath.resolve(sanitizedFilename).normalize();
+    if (!destinationFile.startsWith(destinationDirPath)) {
+      log.debug("Path traversal attempt blocked for user {}", username);
+      return new ModelAndView(
+          new RedirectView("files", true),
+          new ModelMap().addAttribute("uploadSuccess", NOTHING_TO_UPLOAD));
+    }
     // DO NOT use multipartFile.transferTo(), see
     // https://stackoverflow.com/questions/60336929/java-nio-file-nosuchfileexception-when-file-transferto-is-called
     try (InputStream is = multipartFile.getInputStream()) {
-      var destinationFile = destinationDir.toPath().resolve(multipartFile.getOriginalFilename());
       Files.deleteIfExists(destinationFile);
       Files.copy(is, destinationFile);
     }
-    log.debug("File saved to {}", new File(destinationDir, multipartFile.getOriginalFilename()));
+    log.debug("File saved to {}", destinationFile.toFile());
 
     return new ModelAndView(
         new RedirectView("files", true),
