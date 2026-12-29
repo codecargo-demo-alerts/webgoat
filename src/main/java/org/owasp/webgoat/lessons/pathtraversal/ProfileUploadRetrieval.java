@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Base64;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.RandomUtils;
@@ -97,8 +98,22 @@ public class ProfileUploadRetrieval implements AssignmentEndpoint {
     }
     try {
       var id = request.getParameter("id");
-      var catPicture =
-          new File(catPicturesDirectory, (id == null ? RandomUtils.nextInt(1, 11) : id) + ".jpg");
+      var basePath = catPicturesDirectory.toPath().toAbsolutePath().normalize();
+      Path catPicturePath;
+      if (id == null) {
+        catPicturePath = basePath.resolve(RandomUtils.nextInt(1, 11) + ".jpg").normalize();
+      } else {
+        if (!id.matches("\\d+")) {
+          return ResponseEntity.badRequest().body("Only numeric id values are allowed");
+        }
+        catPicturePath = basePath.resolve(id + ".jpg").normalize();
+      }
+
+      if (!catPicturePath.startsWith(basePath)) {
+        return ResponseEntity.badRequest().body("Invalid file path");
+      }
+
+      var catPicture = catPicturePath.toFile();
 
       if (catPicture.getName().toLowerCase().contains("path-traversal-secret.jpg")) {
         return ResponseEntity.ok()
