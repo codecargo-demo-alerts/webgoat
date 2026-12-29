@@ -10,6 +10,7 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -41,10 +42,15 @@ public class SqlInjectionLesson3 implements AssignmentEndpoint {
   protected AttackResult injectableQuery(String query) {
     try (Connection connection = dataSource.getConnection()) {
       try (Statement statement =
-          connection.createStatement(TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY)) {
+              connection.createStatement(TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY);
+          PreparedStatement updateStatement =
+              connection.prepareStatement(
+                  "UPDATE employees SET department = ? WHERE last_name = ?")) {
         Statement checkStatement =
             connection.createStatement(TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY);
-        statement.executeUpdate(query);
+        updateStatement.setString(1, "Sales");
+        updateStatement.setString(2, "Barnett");
+        updateStatement.executeUpdate();
         ResultSet results =
             checkStatement.executeQuery("SELECT * FROM employees WHERE last_name='Barnett';");
         StringBuilder output = new StringBuilder();
