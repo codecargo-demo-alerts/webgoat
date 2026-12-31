@@ -69,16 +69,7 @@ public class ProfileZipSlip extends ProfileUploadBase {
     var currentImage = getProfilePictureAsBase64(username);
 
     try {
-      String originalFilename = file.getOriginalFilename();
-      if (originalFilename == null || originalFilename.isBlank()) {
-        return failed(this).feedback("path-traversal-zip-slip.no-zip").build();
-      }
-      String safeFilename = new File(originalFilename).getName();
-      if (safeFilename.contains("..") || safeFilename.contains("/") || safeFilename.contains("\\")) {
-        return failed(this).feedback("path-traversal-zip-slip.no-zip").build();
-      }
-
-      var uploadedZipFile = tmpZipDirectory.resolve(safeFilename);
+      var uploadedZipFile = tmpZipDirectory.resolve(file.getOriginalFilename());
       FileCopyUtils.copy(file.getBytes(), uploadedZipFile.toFile());
 
       ZipFile zip = new ZipFile(uploadedZipFile.toFile());

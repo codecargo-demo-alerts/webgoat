@@ -72,7 +72,7 @@ public class ProfileUploadRetrieval implements AssignmentEndpoint {
           secretDirectory.toPath().resolve("path-traversal-secret.jpg"),
           "You found it submit the SHA-512 hash of your username as answer");
     } catch (IOException e) {
-      log.error("Unable to write secret file", e);
+      log.error("Unable to write secret in: {}", secretDirectory, e);
     }
   }
 
