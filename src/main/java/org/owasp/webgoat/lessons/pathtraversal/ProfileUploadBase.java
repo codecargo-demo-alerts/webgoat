@@ -12,7 +12,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -50,9 +49,6 @@ public class ProfileUploadBase implements AssignmentEndpoint {
 
     try {
       var uploadedFile = new File(uploadDirectory, fullName);
-      if (!isValidUploadPath(uploadDirectory, fullName, uploadedFile)) {
-        return failed(this).feedback("path-traversal-profile-attempt").build();
-      }
       uploadedFile.createNewFile();
       FileCopyUtils.copy(file.getBytes(), uploadedFile);
 
@@ -67,20 +63,6 @@ public class ProfileUploadBase implements AssignmentEndpoint {
     } catch (IOException e) {
       return failed(this).output(e.getMessage()).build();
     }
-  }
-
-  private boolean isValidUploadPath(File uploadDirectory, String fullName, File uploadedFile)
-      throws IOException {
-    if (StringUtils.isEmpty(fullName)
-        || fullName.contains("..")
-        || fullName.contains("/")
-        || fullName.contains("\\")) {
-      return false;
-    }
-
-    Path basePath = uploadDirectory.getCanonicalFile().toPath();
-    Path targetPath = uploadedFile.getCanonicalFile().toPath();
-    return targetPath.startsWith(basePath);
   }
 
   @SneakyThrows
