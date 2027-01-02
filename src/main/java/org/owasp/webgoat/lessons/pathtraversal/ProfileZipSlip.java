@@ -13,6 +13,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Enumeration;
@@ -73,12 +74,28 @@ public class ProfileZipSlip extends ProfileUploadBase {
       FileCopyUtils.copy(file.getBytes(), uploadedZipFile.toFile());
 
       ZipFile zip = new ZipFile(uploadedZipFile.toFile());
+      Path extractionRoot = tmpZipDirectory.toAbsolutePath().normalize();
       Enumeration<? extends ZipEntry> entries = zip.entries();
       while (entries.hasMoreElements()) {
         ZipEntry e = entries.nextElement();
-        File f = new File(tmpZipDirectory.toFile(), e.getName());
-        InputStream is = zip.getInputStream(e);
-        Files.copy(is, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        Path resolvedPath = extractionRoot.resolve(e.getName()).normalize();
+
+        if (!resolvedPath.startsWith(extractionRoot)) {
+          return failed(this).output("Invalid ZIP entry path").build();
+        }
+
+        if (e.isDirectory()) {
+          Files.createDirectories(resolvedPath);
+          continue;
+        }
+
+        if (resolvedPath.getParent() != null) {
+          Files.createDirectories(resolvedPath.getParent());
+        }
+
+        try (InputStream is = zip.getInputStream(e)) {
+          Files.copy(is, resolvedPath, StandardCopyOption.REPLACE_EXISTING);
+        }
       }
 
       return isSolved(currentImage, getProfilePictureAsBase64(username));
