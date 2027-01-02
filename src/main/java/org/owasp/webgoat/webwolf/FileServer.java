@@ -74,25 +74,44 @@ public class FileServer {
       @RequestParam("file") MultipartFile multipartFile, Authentication authentication)
       throws IOException {
     var username = authentication.getName();
+    var originalFilename = multipartFile != null ? multipartFile.getOriginalFilename() : null;
     if (multipartFile == null
         || multipartFile.isEmpty()
-        || !StringUtils.hasText(multipartFile.getOriginalFilename())) {
+        || !StringUtils.hasText(originalFilename)) {
       log.debug("No file selected for upload by {}", username);
       return new ModelAndView(
           new RedirectView("files", true),
           new ModelMap().addAttribute("uploadSuccess", NOTHING_TO_UPLOAD));
     }
 
+    var safeFilename = StringUtils.cleanPath(originalFilename);
+    if (!StringUtils.hasText(safeFilename)
+        || safeFilename.contains("..")
+        || safeFilename.contains("/")
+        || safeFilename.contains("\\")) {
+      log.warn("Rejected invalid upload filename '{}' from user {}", originalFilename, username);
+      return new ModelAndView(
+          new RedirectView("files", true),
+          new ModelMap().addAttribute("uploadSuccess", NOTHING_TO_UPLOAD));
+    }
+
     var destinationDir = new File(fileLocation, username);
-    destinationDir.mkdirs();
+    var destinationPath = destinationDir.toPath().toAbsolutePath().normalize();
+    Files.createDirectories(destinationPath);
     // DO NOT use multipartFile.transferTo(), see
     // https://stackoverflow.com/questions/60336929/java-nio-file-nosuchfileexception-when-file-transferto-is-called
     try (InputStream is = multipartFile.getInputStream()) {
-      var destinationFile = destinationDir.toPath().resolve(multipartFile.getOriginalFilename());
+      var destinationFile = destinationPath.resolve(safeFilename).normalize().toAbsolutePath();
+      if (!destinationFile.getParent().equals(destinationPath)) {
+        log.warn("Rejected upload path traversal attempt '{}' from user {}", originalFilename, username);
+        return new ModelAndView(
+            new RedirectView("files", true),
+            new ModelMap().addAttribute("uploadSuccess", NOTHING_TO_UPLOAD));
+      }
       Files.deleteIfExists(destinationFile);
       Files.copy(is, destinationFile);
+      log.debug("File saved to {}", destinationFile);
     }
-    log.debug("File saved to {}", new File(destinationDir, multipartFile.getOriginalFilename()));
 
     return new ModelAndView(
         new RedirectView("files", true),
